@@ -59,7 +59,13 @@ namespace Browse
         private readonly BrowserStore _store = BrowserStore.Load();
         private readonly ObservableCollection<BrowserTab> _tabs = [];
         private readonly Stack<string> _closed = new();
-        private readonly CoreWebView2CreationProperties _props = new() { UserDataFolder = BrowserStore.ProfileDir };
+        private readonly CoreWebView2CreationProperties _props = new()
+        {
+            UserDataFolder = BrowserStore.ProfileDir,
+            // Fast-moving video showed a tear line everywhere (tabs, Feeds, windowed, fullscreen): no DirectComposition overlay for
+            // video, and decode in software instead of on the GPU.
+            AdditionalBrowserArguments = "--disable-features=DirectCompositionVideoOverlays --disable-accelerated-video-decode",
+        };
         private readonly UpdateService? _updates;
         private readonly string? _startUrl;
         private BrowserTab? _current;
@@ -74,6 +80,7 @@ namespace Browse
             AdBlocker.Start();
             ThemeService.Init(_store);
             InitializeComponent();
+            ShowAdBlockState();
             TabStrip.ItemsSource = _tabs;
             DownloadStrip.ItemsSource = _downloads;
             _store.Bookmarks.CollectionChanged += (_, e) => OnBookmarksChanged(e);
@@ -114,6 +121,20 @@ namespace Browse
             if (_startUrl != null) OpenTab(Normalize(_startUrl));
             else if (_tabs.Count == 0) NewBlankTab();
             else TabStrip.SelectedIndex = Math.Clamp(index, 0, _tabs.Count - 1);
+            _ = LoadInBackgroundAsync(_tabs.ToList());
+        }
+
+        // Starts every other restored tab's page while the selected one is already showing, one at a time so the visible
+        // page keeps its bandwidth and the browser processes start gradually.
+        private async Task LoadInBackgroundAsync(List<BrowserTab> tabs)
+        {
+            foreach (var t in tabs)
+            {
+                if (t == _current || t.Init != null || t.Url.Length == 0) continue;
+                if (!_tabs.Contains(t)) continue; // closed, or parked by a profile switch
+                try { await EnsureInitAsync(t); } catch (Exception ex) { App.LogCrash("background load", ex); }
+                await Task.Delay(300);
+            }
         }
 
         // ---------- Tabs per profile ----------
@@ -153,6 +174,7 @@ namespace Browse
 
             if (_tabs.Count == 0) NewBlankTab();
             else TabStrip.SelectedIndex = Math.Clamp(index, 0, _tabs.Count - 1);
+            _ = LoadInBackgroundAsync(_tabs.ToList());
         }
 
         private BrowserTab CreateTab(string url)
@@ -313,6 +335,20 @@ namespace Browse
         private void ReopenClosedTab() { if (_closed.TryPop(out var url)) OpenTab(url); }
 
         private void Reopen_Click(object sender, RoutedEventArgs e) => ReopenClosedTab();
+
+        private void ShowAdBlockState()
+        {
+            bool on = AdBlocker.Enabled;
+            AdBlockButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(on ? (byte)0x2E : (byte)0xC6, on ? (byte)0x7D : (byte)0x28, on ? (byte)0x32 : (byte)0x28));
+            AdBlockButton.ToolTip = on ? "Ad blocker and cookie banners: on - click to turn off" : "Ad blocker and cookie banners: off - click to turn on";
+        }
+
+        private async void AdBlock_Click(object sender, RoutedEventArgs e)
+        {
+            await AdBlocker.SetEnabledAsync(!AdBlocker.Enabled);
+            ShowAdBlockState();
+            _current?.View.CoreWebView2?.Reload(); // the page scripts apply on the next load
+        }
 
         private void CloseTab_Click(object sender, RoutedEventArgs e)
         {
@@ -733,7 +769,7 @@ namespace Browse
         private void Bookmark_Click(object sender, RoutedEventArgs e)
         {
             var b = (Bookmark)((FrameworkElement)sender).DataContext;
-            if (b.Children == null) { Navigate(b.Url); return; }
+            if (b.Children == null) { OpenTab(b.Url); return; }
             _hoverTimer.Stop();
             if (!FolderOpen || !ReferenceEquals(_openFolder, b)) ShowFolderMenu((FrameworkElement)sender, b);
         }
@@ -1022,7 +1058,7 @@ namespace Browse
                 if (e.ChangedButton == MouseButton.Left)
                 {
                     if (folder) OpenPanel(b.Children!, level + 1, row);
-                    else { CloseFolderMenu(); Navigate(b.Url); }
+                    else { CloseFolderMenu(); OpenTab(b.Url); }
                 }
                 else if (e.ChangedButton == MouseButton.Middle && !folder) { CloseFolderMenu(); OpenTab(b.Url); }
             };

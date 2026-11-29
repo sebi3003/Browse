@@ -60,7 +60,7 @@ namespace Browse.Services
         /// <summary>True for a listed domain or any of its subdomains.</summary>
         public static bool IsBlocked(string url)
         {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return false;
+            if (!Enabled || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return false;
             var set = _blocked;
             var host = uri.IdnHost;
             while (true)
@@ -70,6 +70,40 @@ namespace Browse.Services
                 if (dot < 0 || host.IndexOf('.', dot + 1) < 0) return false; // never test a bare TLD
                 host = host[(dot + 1)..];
             }
+        }
+
+        private static readonly string OffFlagPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Browse", "adblock.off");
+
+        /// <summary>Master switch (blocking, cookie-banner hiding, popup guard, YouTube ads). Remembered across launches.</summary>
+        public static bool Enabled { get; private set; } = !File.Exists(OffFlagPath);
+
+        private static readonly List<(CoreWebView2 Core, List<string> Ids)> Attached = [];
+
+        public static async Task SetEnabledAsync(bool on)
+        {
+            Enabled = on;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(OffFlagPath)!);
+                if (on) File.Delete(OffFlagPath); else File.WriteAllText(OffFlagPath, "");
+            }
+            catch { }
+            foreach (var (core, ids) in Attached.ToList())
+            {
+                try { await ApplyScriptsAsync(core, ids); } catch { }
+            }
+        }
+
+        // Page scripts only run for pages loaded after the switch; callers reload the visible page.
+        private static async Task ApplyScriptsAsync(CoreWebView2 c, List<string> ids)
+        {
+            foreach (var id in ids) c.RemoveScriptToExecuteOnDocumentCreated(id);
+            ids.Clear();
+            if (!Enabled) return;
+            ids.Add(await c.AddScriptToExecuteOnDocumentCreatedAsync(CosmeticScript.Replace("__SEL__", Selectors)));
+            ids.Add(await c.AddScriptToExecuteOnDocumentCreatedAsync(YouTubeScript));
+            ids.Add(await c.AddScriptToExecuteOnDocumentCreatedAsync(ClickJackScript));
         }
 
         public static async Task AttachAsync(CoreWebView2 c)
@@ -89,9 +123,9 @@ namespace Browse.Services
                 if (e.PermissionKind == CoreWebView2PermissionKind.Notifications) e.State = CoreWebView2PermissionState.Deny;
             };
 
-            await c.AddScriptToExecuteOnDocumentCreatedAsync(CosmeticScript.Replace("__SEL__", Selectors));
-            await c.AddScriptToExecuteOnDocumentCreatedAsync(YouTubeScript);
-            await c.AddScriptToExecuteOnDocumentCreatedAsync(ClickJackScript);
+            var ids = new List<string>();
+            Attached.Add((c, ids));
+            await ApplyScriptsAsync(c, ids);
         }
 
         // Popup guard, runs in every frame (ad iframes included). Ad scripts open tabs in three ways, all covered:

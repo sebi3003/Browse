@@ -64,6 +64,10 @@ while on it closes it; typing an address while on it opens the page in a new tab
 Site icons are cached per host; for an IPv4 address or localhost the key is now `host:port` (default ports omitted), because several apps run on one
 machine. Hosts still lose a leading `www.`. Only matters if the Mac app shows icons for local servers.
 
+## 2026-11-29 - Bookmarks and server chips always open in a new tab
+
+Left-click on a bookmark chip, a link in a folder panel, or a server chip opens the page in a **new tab** (it used to navigate the current tab). Middle-click still opens a new tab too.
+
 ## Windows only (nothing to do on the Mac)
 
 * **Server chips** on the Work bar (the servers of the ServerLauncher app, shown by their program icon) - ServerLauncher is a Windows program.

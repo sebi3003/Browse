@@ -10,13 +10,14 @@ Items marked **[engine]** depend on the web engine (WebView2 on Windows); on the
 * **Tabs** [MainWindow]: drag to reorder; middle-click or ✕ closes; ＋ opens a new tab. A new tab is **empty** (about:blank) with the cursor in the address bar.
   Closing the last tab of a profile does **not** close the window: it is replaced by an empty tab with the cursor in the address bar (closing that blank tab again does nothing). Tabs are created lazily: a restored tab loads only when first shown.
   Ctrl+T new, Ctrl+W close, Ctrl+Shift+T reopen last closed (also the undo button right of the address bar; each press reopens the page closed before the previous one), Ctrl+Tab / Ctrl+Shift+Tab next/previous, Ctrl+1…8 jump, Ctrl+9 last.
+  Ad blocker switch (shield button right of the reopen button): one click turns ad/tracker blocking, cookie-banner hiding, popup guard and YouTube ad removal on (green) or off (red) for all tabs and the feeds player; remembered across launches, reloads the current page.
 * **Address bar**: Enter navigates. Input with a scheme (or `about:`, `file:`) is used as is; a single word with a dot (or `localhost`) gets `https://`
   (`http://` for localhost); anything else is a search (`https://www.google.com/search?q={0}`). While typing, up to 8 suggestions from bookmarks first, then
   history (every word must match title or URL; duplicates removed by URL); ↑/↓ choose, Esc closes. Ctrl+L / F6 / Alt+D focus it. ☆ (Ctrl+D) toggles a bookmark for the page.
   The tile shows the page's icon (a globe for a blank page). Ctrl+R reloads, F12 opens developer tools, F11 toggles fullscreen.
 * **History**: up to 3000 entries (title, URL, time), newest first, one per URL; Ctrl+H shows recent history in the suggestions.
 * **Popups**: a page can open a tab or window **only in response to a click**; scripted windows are dropped. Allowed ones open as tabs and keep their opener (sign-in popups work). See the click-jacking guard in section 2.
-* **No password manager, no autofill.** Notification permission requests are always denied. Tracking prevention is at its strictest **[engine]**.
+* **No password manager, no autofill.** Notification permission requests are always denied. Tracking prevention is at its strictest **[engine]**. The engine is started with `--disable-features=DirectCompositionVideoOverlays --disable-accelerated-video-decode` (shared by all tabs and the Feeds player): without them fast-moving video showed a horizontal tear line on this PC, in tabs and Feeds, windowed and fullscreen (video is decoded in software, which costs some CPU) **[engine]**.
 * **Fullscreen**: F11 hides tabs, toolbar and bookmarks (the page fills the screen); a page's own fullscreen (video) does the same. Leaving a page's fullscreen does not end an F11 fullscreen.
 * **Settings (gear, last toolbar button)**: opens as a **tab** (one per profile; tab and bookmark rows stay; the gear again, Ctrl+W or the tab's ✕ closes it; the tab is not saved in the session). Sections: *Bookmark sync* (status, file path, Sync now /
   Sync with the default file / Choose another file… / Turn sync off), *Bookmarks* (Fetch bookmark icons), *Appearance* (Theme colours…), *Updates* (version line, Check for updates).
@@ -63,12 +64,12 @@ Items marked **[engine]** depend on the web engine (WebView2 on Windows); on the
 
 ## 6. Bookmarks  [Services/BrowserStore, MainWindow]
 
-* **Server chips** [MainWindow.Servers]: on the Work bar only, every server of the ServerLauncher app (`%LocalAppData%\ServerLauncher\servers.json`, answering `/api/health`; shown with its program's icon) and every other Work bookmark whose URL is an IP address or localhost and whose port accepts a TCP connection (1.5 s timeout, re-checked every 30 s and when the profile or bookmarks change) is shown as an icon-only chip at the far left, before the bookmark chips; *CustomerSuccess* comes first. One chip per host:port; offline servers get no chip; site icons of IP/localhost addresses are cached per host:port. The chips are derived, not stored, so nothing is synced.
+* **Server chips** [MainWindow.Servers]: on the Work bar only, every server of the ServerLauncher app (`%LocalAppData%\ServerLauncher\servers.json`, answering `/api/health`; shown with its program's icon) and every other Work bookmark whose URL is an IP address or localhost and whose port accepts a TCP connection (1.5 s timeout, re-checked every 30 s and when the profile or bookmarks change) is shown as an icon-only chip (clicking opens it in a new tab) at the far left, before the bookmark chips; *CustomerSuccess* comes first. One chip per host:port; offline servers get no chip; site icons of IP/localhost addresses are cached per host:port. The chips are derived, not stored, so nothing is synced.
 
 * **Model**: a tree per profile; a node is a link (`Title`, `Url`) or a folder (`Title`, `Children`). Star adds/removes the current page at the top level (removal by URL anywhere in the tree).
-* **Bar**: chips wrap onto more rows (max 4 visible, then it scrolls). Empty bar shows a hint. Click a link opens it in the current tab; a folder opens its panel.
+* **Bar**: chips wrap onto more rows (max 4 visible, then it scrolls). Empty bar shows a hint. Click a link opens it **in a new tab**; a folder opens its panel.
 * **Folder panels**: opens on click, or on hovering a folder ≥ 250 ms; while one is open, moving to another folder switches at once, moving onto a plain bookmark closes it. Subfolders fly out
-  to the right on hover (180 ms grace so the pointer can cross other rows). Left-click a link opens and closes; **middle-click opens in a new tab**. The panels close when the pointer has been away
+  to the right on hover (180 ms grace so the pointer can cross other rows). Left-click a link opens it in a new tab and closes the panels; **middle-click opens in a new tab**. The panels close when the pointer has been away
   ~0.6 s, on a click elsewhere, or when the app loses focus.
 * **Right-click** a bookmark or folder (bar or panel): icon bar at the pointer — delete (**asks first**; a folder says how many bookmarks go with it), cut, paste (on folders, only when something is cut,
   never into itself), open in new tab, copy link (links only). Right-click an empty spot of the bar: paste to the top level. A hint on the bar shows what is cut (click to cancel).
@@ -95,7 +96,7 @@ Settings ▸ Bookmark sync: *Sync with the default file* / *Choose another file�
   The page has **no exact dates**, so `Published` = now minus that age (approximate; months = 30 days); the latest **30 videos** per channel; Shorts are not on that tab; a running live stream counts as published now,
   scheduled/premiering ones are left out. A channel whose page cannot be read shows "feed unavailable". **[Mac: same approach, or an engine-side equivalent]**
 * **Filters** (default *Week*): *Today* (published on today's local date), *Week* (last 7 days), *Last 5* (the 5 newest of each channel), *All*; *Refresh* clears the cache and reloads. Every channel of the folder
-  is listed (those with nothing in the filter faded, "no videos in this filter"). Picking a channel narrows the list to it; clicking it again shows the whole folder. A picked channel with nothing in the
+  is listed (those with nothing in the filter hidden on the Mac, faded on Windows: "no videos in this filter"). Picking a channel narrows the list to it; clicking it again shows the whole folder. A picked channel with nothing in the
   filter shows its latest 5 ("nothing in this filter - latest 5").
 * **Playing**: picking a video opens `https://www.youtube.com/watch?v=<id>` in the fourth column (the full page; the embeddable player refuses to run as a top-level page) and **starts it**: after the page loads,
   `video.play()` is run with the "user gesture" flag, retried every 500 ms up to 24 times until it is playing **[engine: needs a way to start playback without a click]**. The player uses the same profile
@@ -109,3 +110,20 @@ Settings ▸ Bookmark sync: *Sync with the default file* / *Choose another file�
   not present (by `XmlUrl`), into the folder the file names (sub-folders collapse into their top-level folder; existing folders are reused case-insensitively, new names become folders); pictures are fetched first,
   the list is saved once, and a summary says how many were added, already there, and skipped.
 * Channels and folders are part of the sync file, and so are the theme colours (only the ones you changed; `Theme` in the file, no format bump).
+
+## 9. The macOS app: what it adds or does differently
+
+Everything above applies on the Mac unless this section says otherwise (SwiftUI + WKWebView, sources in `mac/Browse/`).
+
+* **Tabs**: the strip **wraps** onto further rows instead of scrolling; **＋** stays at the right edge of the first row. Restored tabs start loading in the background at launch (one every 0.3 s, the selected one first and
+  normally), also for the other profile when it is shown, so titles and icons are ready; a page keeps its own web view for the whole session. Bookmarks, folder-panel links and the Settings tab behave as in section 1/6.
+* **Settings** opens as a tab (one per profile, not saved), as on Windows. *Appearance* holds the theme colours and the **tab switch effect**: Burn (default, 1.1 s), Fade (0.22 s), None, Drop (1.25 s), Slip (1.45 s), Curl (0.75 s;
+  lower-corner drag) and **Random** (a different one of Burn/Fade/Drop/Slip/Curl each switch, never None). Picking a button only selects it; **Apply** makes it the effect. Stored per machine. The effects are Core Image
+  (Burn) and SwiftUI animations on `WKWebView.takeSnapshot` images; they need no Metal shaders.
+* **Blocking** uses WebKit content rule lists instead of request interception: HaGeZi Pro++ plus EasyList and EasyList Germany are converted to rules (about 230,000, several lists of at most 50,000, WebKit allows 150,000 per list),
+  re-downloaded after 3 days. Element-hiding rules, the cookie-banner script, the popup/click-jacking guard and the YouTube script run as user scripts. The red/green shield switch (section 1) removes all of it from the browsing tabs.
+* **Cache chip**: size of the app's WebKit caches (hard links counted once), re-measured every 5 s and after page loads; one click clears them (cookies, logins and icons stay).
+* **Feeds**: only in the **Private** profile (the button is not shown on Work). Videos come from the channel pages as described in section 8. The channel column's header has a **＋** that adds a channel from a pasted address (`youtube.com/@name`, `…/channel/UC…`, a video address, or a bare `@name` / channel id): the page is read for the channel id (canonical link, `channelId`, `externalId`), name (`og:title`) and picture (`og:image`), the channel is stored with the classic `XmlUrl` and put into the selected folder. Channels with nothing in the filter are **hidden**, not faded (all are listed while loading, the picked one always stays; none left: "No channel has videos in …"). The Mac still shows a Shorts chip, which has no effect now that the channel pages contain no Shorts. The four columns' widths are remembered per machine. Leaving Feeds stops the video;
+  **F** after clicking a video toggles fullscreen.
+* **Sync**: one file per device exactly as in `SYNC-FORMAT.md`; the sync folder is kept across launches with a security-scoped bookmark (App Sandbox).
+* **Local servers**: the Windows server chips are not implemented; site icons of IP / localhost addresses are cached per `host:port`.
