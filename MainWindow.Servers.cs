@@ -99,6 +99,6 @@ namespace Browse
         }
 
         private void Server_Click(object sender, RoutedEventArgs e) =>
-            OpenTab(((ServerChip)((FrameworkElement)sender).Tag).Url);
+            Navigate(((ServerChip)((FrameworkElement)sender).Tag).Url);
     }
 }

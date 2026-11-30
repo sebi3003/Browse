@@ -10,17 +10,15 @@ Items marked **[engine]** depend on the web engine (WebView2 on Windows); on the
 * **Tabs** [MainWindow]: drag to reorder; middle-click or ✕ closes; ＋ opens a new tab. A new tab is **empty** (about:blank) with the cursor in the address bar.
   Closing the last tab of a profile does **not** close the window: it is replaced by an empty tab with the cursor in the address bar (closing that blank tab again does nothing). Tabs are created lazily: a restored tab loads only when first shown.
   Ctrl+T new, Ctrl+W close, Ctrl+Shift+T reopen last closed (also the undo button right of the address bar; each press reopens the page closed before the previous one), Ctrl+Tab / Ctrl+Shift+Tab next/previous, Ctrl+1…8 jump, Ctrl+9 last.
-  Ad blocker switch (shield button right of the reopen button): one click turns ad/tracker blocking, cookie-banner hiding, popup guard and YouTube ad removal on (green) or off (red) for all tabs and the feeds player; remembered across launches, reloads the current page.
+  Ad blocker switch (shield button right of the reopen button): one click turns ad/tracker blocking, cookie-banner hiding, popup guard and YouTube ad removal on (green) or off (red) for all browsing tabs (the Feeds player always keeps its blocking); remembered across launches, reloads the current page.
 * **Address bar**: Enter navigates. Input with a scheme (or `about:`, `file:`) is used as is; a single word with a dot (or `localhost`) gets `https://`
-  (`http://` for localhost); anything else is a search (`https://www.google.com/search?q={0}`). While typing, up to 8 suggestions from bookmarks first, then
-  history (every word must match title or URL; duplicates removed by URL); ↑/↓ choose, Esc closes. Ctrl+L / F6 / Alt+D focus it. ☆ (Ctrl+D) toggles a bookmark for the page.
+  (`http://` for localhost); anything else is a search (`https://www.google.com/search?q={0}`). Esc puts the current address back. Ctrl+L / F6 / Alt+D focus it. ☆ (Ctrl+D) toggles a bookmark for the page.
   The tile shows the page's icon (a globe for a blank page). Ctrl+R reloads, F12 opens developer tools, F11 toggles fullscreen.
-* **History**: up to 3000 entries (title, URL, time), newest first, one per URL; Ctrl+H shows recent history in the suggestions.
 * **Popups**: a page can open a tab or window **only in response to a click**; scripted windows are dropped. Allowed ones open as tabs and keep their opener (sign-in popups work). See the click-jacking guard in section 2.
 * **No password manager, no autofill.** Notification permission requests are always denied. Tracking prevention is at its strictest **[engine]**. The engine is started with `--disable-features=DirectCompositionVideoOverlays --disable-accelerated-video-decode` (shared by all tabs and the Feeds player): without them fast-moving video showed a horizontal tear line on this PC, in tabs and Feeds, windowed and fullscreen (video is decoded in software, which costs some CPU) **[engine]**.
 * **Fullscreen**: F11 hides tabs, toolbar and bookmarks (the page fills the screen); a page's own fullscreen (video) does the same. Leaving a page's fullscreen does not end an F11 fullscreen.
 * **Settings (gear, last toolbar button)**: opens as a **tab** (one per profile; tab and bookmark rows stay; the gear again, Ctrl+W or the tab's ✕ closes it; the tab is not saved in the session). Sections: *Bookmark sync* (status, file path, Sync now /
-  Sync with the default file / Choose another file… / Turn sync off), *Bookmarks* (Fetch bookmark icons), *Appearance* (Theme colours…), *Updates* (version line, Check for updates).
+  Sync with the default file / Choose another file… / Turn sync off), *Bookmarks* (Fetch bookmark icons), *Appearance* (Theme colours…), *Default browser* ("Set as default browser in Windows": registers Browse for http/https/.html under HKCU [Services/FileAssociation] and opens Windows Settings → Default apps on Browse, since Windows only lets the user confirm the choice), *Updates* (version line, Check for updates).
   It replaced the old ⋮ drop-down; opening Settings closes Feeds; typing an address on the Settings tab opens the page in a new tab.
 * **Theme colours** [Views/ThemeWindow, Services/ThemeService]: a miniature of the browser; click a part to pick it, set its colour with the colour wheel (hue/saturation), brightness and opacity sliders or a hex code.
   Applies to the real window at once; overrides are saved in `browse.json` (`Theme`, key → hex); missing keys use the defaults (`DESIGN.md` section 2).
@@ -30,12 +28,15 @@ Items marked **[engine]** depend on the web engine (WebView2 on Windows); on the
 
 ## 2. Blocking, cookie banners, YouTube ads  [AdBlocker]
 
-* **Domain blocking** **[engine: request interception]**: every request whose host (or any parent domain) is on the blocklist gets an empty 403. List: HaGeZi "Pro" domains
-  (`https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt`, ~208 000 plain domains), cached in the app data folder, refreshed when older than 3 days,
+* **Domain blocking** **[engine: request interception]**: every request whose host (or any parent domain) is on the blocklist gets an empty 403. Lists: HaGeZi "Pro++" domains
+  (`https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt`) plus the plain domain rules (`||example.com^`, no options) of EasyList (`https://easylist.to/easylist/easylist.txt`)
+  and EasyList Germany (`https://easylist.to/easylistgermany/easylistgermany.txt`), merged into one cached file in the app data folder, refreshed when older than 3 days,
   works offline from the cache. Plus a built-in list of cookie-consent platforms (cookiebot, onetrust, usercentrics, trustarc, didomi, sourcepoint, iubenda, …).
 * **Cookie banners**: a script injected at document start hides ~50 common banner containers (by id/class patterns) and, if one was found and the page scroll is locked
   (`overflow:hidden`), restores scrolling (checked at load and 1.5 s later).
 * **Click-jacking / popunder guard** (injected into every frame, ad iframes too): a new tab/window (`window.open`, `a.click()` or a dispatched click on a `target=_blank` link, `form.submit()` to `_blank`) is allowed only if a real click or key press happened within 1.5 s, that click was not on a click-jacking layer (a large, empty, invisible fixed/absolute element), it was not handled by a page-wide capture listener (window/document/body) or a full-view high-z-index overlay, and it is the first open for that gesture. A refused open returns a stub window so scripts do not throw; the layers that stole the click are hidden and the click is passed to the element underneath, so the first click still plays the video.
+* **Resume after seeking** (injected into every frame, with the other page scripts): on ad-heavy pages a player often waits for an ad request that is blocked and then does not resume after the user scrubs.
+  After a seek, a video that was playing and is now paused or stuck buffering is nudged: `play()` after 0.4 s and 1.5 s, and a tiny `currentTime` step after 3.5 s if it is still not running. A pause the user makes more than 1.5 s after the seek is respected.
 * **YouTube** (youtube.com / youtube-nocookie.com only), three layers: (1) remove `adPlacements`, `adSlots`, `playerAds`, `adBreakHeartbeatParams` from the player JSON
   (`JSON.parse`, `Response.json`, and the `ytInitialPlayerResponse` setter); (2) CSS-hide ad slots/banners/promoted items; (3) if the player has `.ad-showing`:
   mute, play at 16×, jump to the end, click the skip buttons; restore mute state and speed afterwards (poll every 250 ms).
@@ -53,11 +54,11 @@ Items marked **[engine]** depend on the web engine (WebView2 on Windows); on the
 * Shows the size of the engine's caches (page cache, code cache, GPU/shader caches, service-worker script cache and Cache API storage), unit by size: `B / KB / MB / GB`,
   one decimal below 100. Re-measured every 5 s and after each page load.
 * **One click clears it, no question**: the engine's own cache clear (disk cache + cache storage), then deletes leftover cache files that are not locked.
-  **Kept**: cookies, logins, history, local storage, bookmarks, all page icons.
+  **Kept**: cookies, logins, local storage, bookmarks, all page icons.
 
 ## 5. Profiles: Work and Private
 
-* One toggle (click flips). They differ in **bookmarks** and **open tabs**; cookies, history, cache, downloads are shared.
+* One toggle (click flips). They differ in **bookmarks** and **open tabs**; cookies, cache, downloads are shared.
 * Switching parks the tabs of the profile being left (their pages stay loaded, hidden) and shows the other profile's; a profile's tabs are restored the first time it is shown
   in a session. Both profiles' tabs are saved on exit. A profile with no tabs gets one blank tab. A cut bookmark stays cut across a switch (so it can be moved between profiles).
 * The chosen profile is remembered. The address bar's text is refreshed when switching.
@@ -79,7 +80,7 @@ Items marked **[engine]** depend on the web engine (WebView2 on Windows); on the
   that lack one: the page's `<link rel=icon>` candidates **largest first** (by `sizes`; touch icons count as 180, no size as 16; SVG skipped), then `/favicon.ico`; up to 6 tried, stopping at the first ≥ 64 px, else the largest is kept;
   8 in parallel, 8 s timeout; images decoded, the smallest frame ≥ 64 px chosen (else the largest), ≥ 8 px, scaled to ≤ 64 px, stored as PNG. A page's own (often 16 px) icon never replaces a sharper stored one.
   A host that failed is not retried for 14 days (Settings → "Fetch bookmark icons" retries all and also upgrades icons narrower than 64 px). Decoded at 64 px and shown 24×24 in the tile; globe until fetched.
-* **Import from Edge** [EdgeImport]: reads Edge's profile `Bookmarks` files (works while Edge runs); the importer lists each Edge profile with its link count; imports into the **current** profile,
+* **Import from Edge** [EdgeImport] (Mac: Settings → *Import bookmarks from Edge or Chrome…* asks for the browser's `Bookmarks` file and reads the same format): reads Edge's profile `Bookmarks` files (works while Edge runs); the importer lists each Edge profile with its link count; imports into the **current** profile,
   keeping folders and skipping URLs already there (Edge's "other"/"mobile" roots become folders).
 
 ## 7. Bookmark sync  [BookmarkSyncService] — see `SYNC-FORMAT.md`
@@ -96,14 +97,14 @@ Settings ▸ Bookmark sync: *Sync with the default file* / *Choose another file�
   The page has **no exact dates**, so `Published` = now minus that age (approximate; months = 30 days); the latest **30 videos** per channel; Shorts are not on that tab; a running live stream counts as published now,
   scheduled/premiering ones are left out. A channel whose page cannot be read shows "feed unavailable". **[Mac: same approach, or an engine-side equivalent]**
 * **Filters** (default *Week*): *Today* (published on today's local date), *Week* (last 7 days), *Last 5* (the 5 newest of each channel), *All*; *Refresh* clears the cache and reloads. Every channel of the folder
-  is listed (those with nothing in the filter hidden on the Mac, faded on Windows: "no videos in this filter"). Picking a channel narrows the list to it; clicking it again shows the whole folder. A picked channel with nothing in the
+  is listed (those with nothing in the filter are **hidden**; all are listed while the videos load or when no channel delivered anything, and the picked channel stays; none left: "no channel has videos in this filter"). Picking a channel narrows the list to it; clicking it again shows the whole folder. A picked channel with nothing in the
   filter shows its latest 5 ("nothing in this filter - latest 5").
 * **Playing**: picking a video opens `https://www.youtube.com/watch?v=<id>` in the fourth column (the full page; the embeddable player refuses to run as a top-level page) and **starts it**: after the page loads,
   `video.play()` is run with the "user gesture" flag, retried every 500 ms up to 24 times until it is playing **[engine: needs a way to start playback without a click]**. The player uses the same profile
   (cookies) and the same blocking as the tabs; popups from it are dropped. Leaving the Feeds page stops the video. The video's own fullscreen folds away the other columns and makes the window fullscreen.
-* **Adding channels**: right-click a **YouTube tab** ▸ *Add channel to folder* ▸ a folder, or *New folder…*. The channel is the page's channel (not the video): found by asking the page
+* **Adding channels**: the **＋** in the Channels header asks for an address (a channel, a video, or `@name`) and adds that channel to the open folder; or right-click a **YouTube tab** ▸ *Add channel to folder* ▸ a folder, or *New folder…*. The channel is the page's channel (not the video): found by asking the page
   (`movie_player.getPlayerResponse().videoDetails.channelId` on watch pages, canonical link / meta tags on channel pages), else from the address, else by reading the page's HTML (`"externalId"`, `"channelId"`, `"browseId"`);
-  name from the channel's feed, large picture from the channel page's `og:image`. A channel already present (same `XmlUrl`, any case) is reported, not added twice.
+  name from the channel page's `og:title` (the RSS feed, which used to give it, is gone), large picture from the channel page's `og:image`. A channel already present (same `XmlUrl`, any case) is reported, not added twice.
 * **Folders**: **＋** next to *Folders* asks for a name (dialog: OK disabled while empty, Enter confirms); an existing name (any case) is reused. Right-click a folder ▸ *Remove folder* (asks; says how many
   channels go with it); right-click a channel ▸ *Remove channel* (asks).
 * **OPML import** (*Import feed channels from an OPML file…*): the dialog opens in Downloads with the newest `.opml` chosen. Only YouTube *channel* feeds (`…videos.xml?channel_id=`) are imported, only the ones
@@ -123,7 +124,11 @@ Everything above applies on the Mac unless this section says otherwise (SwiftUI 
 * **Blocking** uses WebKit content rule lists instead of request interception: HaGeZi Pro++ plus EasyList and EasyList Germany are converted to rules (about 230,000, several lists of at most 50,000, WebKit allows 150,000 per list),
   re-downloaded after 3 days. Element-hiding rules, the cookie-banner script, the popup/click-jacking guard and the YouTube script run as user scripts. The red/green shield switch (section 1) removes all of it from the browsing tabs.
 * **Cache chip**: size of the app's WebKit caches (hard links counted once), re-measured every 5 s and after page loads; one click clears them (cookies, logins and icons stay).
-* **Feeds**: only in the **Private** profile (the button is not shown on Work). Videos come from the channel pages as described in section 8. The channel column's header has a **＋** that adds a channel from a pasted address (`youtube.com/@name`, `…/channel/UC…`, a video address, or a bare `@name` / channel id): the page is read for the channel id (canonical link, `channelId`, `externalId`), name (`og:title`) and picture (`og:image`), the channel is stored with the classic `XmlUrl` and put into the selected folder. Channels with nothing in the filter are **hidden**, not faded (all are listed while loading, the picked one always stays; none left: "No channel has videos in …"). The Mac still shows a Shorts chip, which has no effect now that the channel pages contain no Shorts. The four columns' widths are remembered per machine. Leaving Feeds stops the video;
+* **Feeds**: only in the **Private** profile (the button is not shown on Work). Videos come from the channel pages as described in section 8. Adding channels and hiding empty ones: section 8. The four columns' widths are remembered per machine. Leaving Feeds stops the video;
   **F** after clicking a video toggles fullscreen.
+* **Keyboard**: ⌘T new tab, ⌘W close, ⇧⌘T reopen, ⌘L address, ⌘D bookmark, ⌘R reload, ⌘1…8 / ⌘9 jump, ⌃Tab / ⌃⇧Tab and ⇧⌘] / ⇧⌘[ next / previous (the Windows Ctrl shortcuts use ⌘ on the Mac). There is no F11 or F12: use the system full-screen shortcut and Safari's Develop menu.
+* **Identifies as Safari** (`Version/26.0 Safari/605.1.15` in the user agent): a bare WKWebView sends no Safari token, and sites then serve their JavaScript/MSE player, which fails after a seek in WebKit (the stream is reset and every
+  `appendBuffer` throws `InvalidStateError`). As Safari they use the native HLS player, which scrubs correctly.
+* **Page loads wait for the block lists**: tabs started at launch wait (up to 10 s) until the compiled rule lists are applied, so a page does not load its ads before blocking is active.
 * **Sync**: one file per device exactly as in `SYNC-FORMAT.md`; the sync folder is kept across launches with a security-scoped bookmark (App Sandbox).
 * **Local servers**: the Windows server chips are not implemented; site icons of IP / localhost addresses are cached per `host:port`.

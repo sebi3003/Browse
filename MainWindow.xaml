@@ -170,7 +170,7 @@
         <!-- Tab: the same two-panel chip as the bookmarks (32 px; the page's icon in a dark blue tile, then the label panel with the
              title and the close button). The selected tab's label panel is lighter green, the others muted green; middle-click or x closes. -->
         <Style x:Key="TabItem" TargetType="ListBoxItem">
-            <Setter Property="Margin" Value="0,0,6,2"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
             <Setter Property="AllowDrop" Value="True"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -208,18 +208,19 @@
         </Grid.RowDefinitions>
 
         <!-- Tab strip -->
-        <DockPanel x:Name="TabRow" Grid.Row="2" Margin="6,2,0,2" LastChildFill="True">
-            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource ToolChip}" Content="&#xE710;" Click="NewTab_Click" Margin="0" ToolTip="New tab (Ctrl+T)"/>
+        <StackPanel x:Name="TabRow" Grid.Row="2" Orientation="Horizontal" Margin="6,6,0,6">
             <ListBox x:Name="TabStrip" Background="Transparent" BorderThickness="0" Padding="0" AllowDrop="True" ItemContainerStyle="{StaticResource TabItem}"
-                     ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                     MaxWidth="{Binding ActualWidth, ElementName=TabRow}"
                      SelectionChanged="TabStrip_SelectionChanged" PreviewMouseMove="TabStrip_PreviewMouseMove" Drop="TabStrip_Drop" MouseRightButtonUp="TabStrip_RightClick"
                      PreviewMouseDown="TabStrip_PreviewMouseDown">
-                <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
             </ListBox>
-        </DockPanel>
+            <Button Style="{StaticResource ToolChip}" Content="&#xE710;" Click="NewTab_Click" Margin="0" ToolTip="New tab (Ctrl+T)"/>
+        </StackPanel>
 
         <!-- Toolbar -->
-        <Grid x:Name="Toolbar" Grid.Row="0" Background="{DynamicResource Surface}" Height="32" Margin="0,3,0,0">
+        <Grid x:Name="Toolbar" Grid.Row="0" Background="{DynamicResource Surface}" Height="32" Margin="0,6,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
@@ -277,8 +278,6 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,6,0">
                 <!-- Reopens closed pages, newest first: every further click goes one page further back (same as Ctrl+Shift+T). -->
                 <Button x:Name="ReopenButton" Style="{StaticResource ToolChip}" Content="&#xE7A7;" Margin="0,0,6,0" Click="Reopen_Click" ToolTip="Reopen closed tab (Ctrl+Shift+T) - click again for the one before"/>
-                <!-- Master switch for ad blocking + cookie-banner hiding: green shield when on, red when off. -->
-                <Button x:Name="AdBlockButton" Style="{StaticResource ToolChip}" Content="&#xE83D;" Margin="0,0,6,0" Click="AdBlock_Click" Background="#2E7D32" ToolTip="Ad blocker and cookie banners: on - click to turn off"/>
                 <!-- Cache chip: icon tile + live cache size (the panel grows and shrinks with its text). One click clears the cache, no questions; page icons are kept. -->
                 <Button x:Name="CacheButton" Style="{StaticResource ProfileChip}" Margin="0,0,6,0" Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTool}" Foreground="{DynamicResource ThemeChipText}"
                         Tag="&#xE74D;" Content="…" Click="ClearCache_Click" ToolTip="Cache - click to clear it (page icons are kept)"/>
@@ -290,7 +289,7 @@
         </Grid>
 
         <!-- Bookmarks bar under the toolbar: the chips wrap onto further rows when they don't fit (up to four rows, then it scrolls). -->
-        <Grid x:Name="BookmarkRow" Grid.Row="1" Background="{DynamicResource Surface}" MinHeight="32" Margin="0,2,0,0" MouseRightButtonUp="BookmarkRow_RightClick"
+        <Grid x:Name="BookmarkRow" Grid.Row="1" Background="{DynamicResource Surface}" MinHeight="32" Margin="0,6,0,0" MouseRightButtonUp="BookmarkRow_RightClick"
               AllowDrop="True" DragOver="BookmarkRow_DragOver" DragLeave="BookmarkRow_DragLeave" Drop="BookmarkRow_Drop">
             <TextBlock x:Name="BookmarkHint" Text="Press ☆ to add bookmarks to this profile" Foreground="{StaticResource Muted}" FontSize="12"
                        VerticalAlignment="Center" Margin="12,0,0,2" IsHitTestVisible="False"/>

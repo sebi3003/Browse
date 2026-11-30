@@ -16,7 +16,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="B" CornerRadius="4" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="B" CornerRadius="4" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="{Binding Background, RelativeSource={RelativeSource Self}, Converter={StaticResource PanelBorder}}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -83,6 +83,12 @@
             </StackPanel>
             <WrapPanel Margin="0,6,0,0">
                 <Button x:Name="ApplyEffectButton" Content="Apply" Style="{StaticResource SettingsButton}" IsEnabled="False" Click="ApplyEffect_Click"/>
+            </WrapPanel>
+
+            <TextBlock Text="Default browser" Style="{StaticResource SectionTitle}"/>
+            <TextBlock Text="Windows only lets you choose the default browser yourself: this opens Windows Settings on Browse, where you click 'Set default'." Style="{StaticResource Note}"/>
+            <WrapPanel>
+                <Button Content="Set as default browser in Windows" Style="{StaticResource SettingsButton}" Click="SetDefault_Click"/>
             </WrapPanel>
 
             <TextBlock Text="Updates" Style="{StaticResource SectionTitle}"/>

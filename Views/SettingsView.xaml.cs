@@ -87,6 +87,7 @@ namespace Browse.Views
         private void SyncOff_Click(object sender, RoutedEventArgs e) { SyncOffRequested?.Invoke(); Refresh(); }
         private void FetchIcons_Click(object sender, RoutedEventArgs e) => FetchIconsRequested?.Invoke();
         private void Theme_Click(object sender, RoutedEventArgs e) => ThemeRequested?.Invoke();
+        private void SetDefault_Click(object sender, RoutedEventArgs e) => FileAssociation.OpenDefaultAppsSettings();
         private void CheckUpdates_Click(object sender, RoutedEventArgs e) => CheckUpdatesRequested?.Invoke();
     }
 }
